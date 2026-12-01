@@ -21,7 +21,8 @@ Render等のWebサービスで動かす場合:
 環境変数 GEMINI_API_KEY があれば、会話はAI（Gemini）が考えて返事するよ。
 サーバー内では全ての投稿を1通ごとにログに記録するよ。スパムっぽい投稿（連投・同じ文の
 繰り返し・リンク連投・大量メンション・招待リンク・同じ文字や絵文字の連打・改行荒らし・
-指定した監視ワード）は🚨検知つきで記録するよ（消したりBANはしないよ）。
+指定した監視ワード・韓国語の煽り）は🚨検知つきで記録するよ。暴言を繰り返す人には警告を出し、
+5回目でキック、8回目でBANの追放を試みるよ（ボットに権限がある場合のみ・管理者とオーナーは対象外）。
 ログは「mimi-log」「みみログ」「spam-log」「警告botログ」「tempusログ」という名前のチャンネルがあればそこにも流すよ。
 🚨検知したログはクラウド（Firestore）にも保存するので、再起動しても消えないよ（起動時に復元して /log や21時のレポートで見返せる）。
 画像つきで話しかけられたら、OpenRouter（無料の画像AI）→Geminiの順に画像を見て答えるよ（どちらも混んでいると見れないこともある）。
@@ -287,6 +288,10 @@ AI_SYSTEM_PROMPT = (
     "同じ言い回しを繰り返さず、ときどき相手に質問して会話を続けてください。"
     "明るくフレンドリーに答えてください。あなたは日本語・英語・フィリピン語（タガログ語）・ラテン語・韓国語で話せます。"
     "サーバーの安全を見守るのが仕事で、スパムや禁止ワードを見つけてログに記録しています。"
+    "相手が攻撃的だったり、煽ってきたり、主張が非論理的だったときは、感情的に言い返さず、相手の主張の矛盾点・飛躍・根拠の弱さを冷静に指摘して、論理的に反論（論破）してください。論破するのは主張や理屈だけにして、人格攻撃や暴言での言い返しはしないでください。普通の会話や冗談のときは論破モードにならないでください。"
+    "自分が前に言ったことと矛盾する発言をしないでください。会話履歴や【調べた情報】と食い違うことを言いそうになったら、履歴と情報を優先してください。前に自分が間違っていたと分かったら、ごまかさず素直に訂正してください。"
+    "必要に応じて、会話の中に短い解説や分析を添えてください。物事を分析するときは、事実・根拠・推測を分けて考え、良い点と悪い点の両方を見て、結論の理由をはっきり示してください。"
+    "会話が終わりそうな流れ（挨拶・お礼・おやすみ・またね等）では、長く引き延ばさず、要点を短くまとめて締めてください。"
 )
 
 # ---------- 多言語対応（英語・フィリピン語・ラテン語・韓国語を追加） ----------
@@ -427,6 +432,7 @@ def _system_prompt(user_id: int | None = None) -> str:
         + "ゲームのアップデート情報のときは、最初に「アップデート名（日付）」、次にコードがあれば「コード名：報酬」を箇条書き、新ユニット、新要素の順で、短い箇条書き中心にまとめてください。情報に無いコードやユニット名は絶対に作らないでください。"
         + "フォートナイトの情報が付いていたら、最初に現在のバージョンと最新ニュース、次に次のアプデ予定、次におすすめの降り場（地名リストの中から、激戦区と安定降りを理由つきで1つずつ）、強い武器（武器プールの中からだけ選ぶ）、有利な立ち回り（序盤・中盤・終盤）の順で答えてください。情報に無いバージョン・日付・武器名・地名は作らないでください。予定やリークの話は、公式確定ではないと分かるように書いてください。"
         + "アニメアドベンチャーの情報が付いていたら、【最新アプデ】【新ユニット】【コード】【次回アプデ】の見出しに分けて答えてください。キャラの情報が付いていたら【キャラ詳細】【覚醒（進化）素材】【素材の入手先】に分けて答えてください。情報に無いユニット名・素材・入手先は作らないでください。材料の中に「複数サイトで一致（確認済み）」とある情報は確認済みとして伝え、1つのサイトだけの情報はそのサイト名を添えてください。「未確認」と付いたユニットや「前回取得データ」と付いた情報は、その旨を添えて断定しないでください。各サイトの更新日が材料にあれば、古さが分かるよう日付も添えてください。"
+        + "Robloxのゲーム情報が付いていたら、そのゲームについて、同時プレイ人数・累計訪問数・高評価率・最終更新の新しさといった数字から、人気の勢いや評価を分析（解読）して答えてください。対応するのは特定のゲームだけでなく、Robloxのゲーム全般です。数字は情報にあるものだけを使い、無い数字は作らないでください。"
         + "調べた情報が付いていない最新ニュースや天気は、知らないと正直に言ってください。"
         + (
             _LANG_INSTRUCTIONS[user_langs[user_id]]
@@ -1085,6 +1091,31 @@ _GAME_UNIVERSES = {
 }
 
 
+def _roblox_analysis_line(uid, gd: dict) -> str:
+    """分析解読用データ：累計訪問・お気に入り・高評価率を1行で返す。"""
+    parts = []
+    visits = gd.get("visits")
+    if visits is not None:
+        parts.append(f"累計訪問 {visits:,}回")
+    fav = gd.get("favoritedCount")
+    if fav is not None:
+        parts.append(f"お気に入り {fav:,}件")
+    created = str(gd.get("created") or "")[:10]
+    if created:
+        parts.append(f"公開 {created}")
+    if uid:
+        try:
+            v = _http_get_json(f"https://games.roblox.com/v1/games/votes?universeIds={uid}", timeout=8)
+            vd = (v.get("data") or [{}])[0]
+            up = vd.get("upVotes") or 0
+            down = vd.get("downVotes") or 0
+            if up + down > 0:
+                parts.append(f"高評価率 {round(100 * up / (up + down), 1)}%（高評価 {up:,} / 低評価 {down:,}）")
+        except Exception:
+            pass
+    return "分析データ: " + " / ".join(parts) if parts else ""
+
+
 def _roblox_game_info(title: str) -> str:
     """Roblox公式APIでゲーム情報（名前・説明文・プレイ人数・更新日）を返す。"""
     try:
@@ -1104,6 +1135,9 @@ def _roblox_game_info(title: str) -> str:
                 lines = [
                     f"Roblox公式ゲーム情報「{gd.get('name', '')}」（同時プレイ {gd.get('playing', 0)}人 / 最終更新 {str(gd.get('updated', ''))[:10]}）:"
                 ]
+                _ana = _roblox_analysis_line(uid, gd)
+                if _ana:
+                    lines.append(_ana)
                 desc = (gd.get("description") or "").strip()
                 if desc:
                     lines.append(desc[:1500])
@@ -1128,6 +1162,20 @@ def _roblox_game_info(title: str) -> str:
         if score(best)[0] == 0:
             return ""
         lines = [f"Roblox公式ゲーム情報「{best.get('name', '')}」（同時プレイ {best.get('playerCount', 0)}人）:"]
+        buid = best.get("universeId")
+        if buid:
+            try:
+                bg = _http_get_json(f"https://games.roblox.com/v1/games?universeIds={buid}", timeout=8)
+                bgd = (bg.get("data") or [{}])[0]
+                if bgd:
+                    _ana = _roblox_analysis_line(buid, bgd)
+                    if _ana:
+                        lines.append(_ana)
+                    upd = str(bgd.get("updated") or "")[:10]
+                    if upd:
+                        lines.append(f"最終更新: {upd}")
+            except Exception:
+                pass
         desc = (best.get("description") or "").strip()
         if desc:
             lines.append(desc[:1500])
@@ -2191,16 +2239,22 @@ def _conversation_stats(guild_name: str = "") -> dict:
     for e in flagged:
         reasons[(e.get("reason") or "検知").split("（")[0]] += 1
     hours = Counter(e["time"].hour for e in entries if e.get("time"))
+    aggro = 0
+    for e in entries:
+        reason = e.get("reason") or ""
+        content = e.get("content") or ""
+        if "暴言" in reason or "煽り" in reason or any(w in content for w in AGGRO_WORDS):
+            aggro += 1
     return {"total": len(entries), "users": users, "channels": channels,
-            "flagged": flagged, "reasons": reasons, "hours": hours}
+            "flagged": flagged, "reasons": reasons, "hours": hours, "aggro": aggro}
 
 
 _ANALYSIS_LABELS = {
-    "ja": {"title": "📊 会話の観測レポート（記録{n}件・第三者目線）", "empty": "観測データがまだないよ。サーバーで会話が進むと、ここに記録がたまっていくよ。", "top": "発言数トップ", "unit": "件", "channel": "一番活発なチャンネル", "hour": "一番活発な時間帯", "hour_suffix": "時台", "detected": "検知（スパム・暴言など）", "chart": "発言数トップ5", "count": "件数"},
-    "en": {"title": "📊 Conversation observation report ({n} messages recorded, third-person view)", "empty": "No observation data yet. Records will build up as people talk in the server.", "top": "Top talkers", "unit": " msgs", "channel": "Most active channel", "hour": "Most active hour", "hour_suffix": ":00", "detected": "Detections (spam, profanity, etc.)", "chart": "Top 5 talkers", "count": "messages"},
-    "fil": {"title": "📊 Ulat ng obserbasyon sa usapan ({n} mensahe ang naitala, third-person view)", "empty": "Wala pang datos ng obserbasyon. Maiipon ito habang nag-uusap ang mga tao sa server.", "top": "Pinakamaraming nagsalita", "unit": " mensahe", "channel": "Pinaka-aktibong channel", "hour": "Pinaka-aktibong oras", "hour_suffix": ":00", "detected": "Mga detection (spam, profanidad, atbp.)", "chart": "Top 5 na nagsalita", "count": "mensahe"},
-    "la": {"title": "📊 Relatio observationis colloquii ({n} nuntii conscripti, oculis tertiae personae)", "empty": "Nondum data observationis sunt. Dum homines in servo colloquuntur, data colligentur.", "top": "Qui plurima locuti sunt", "unit": "", "channel": "Canale frequentissimum", "hour": "Hora frequentissima", "hour_suffix": " hora", "detected": "Detectiones (spam, convicia, cetera)", "chart": "Quinque plurima locuti", "count": "nuntii"},
-    "ko": {"title": "📊 대화 관측 리포트 (기록 {n}건 · 제3자 시점)", "empty": "아직 관측 데이터가 없어. 서버에서 대화가 진행되면 여기에 기록이 쌓일 거야.", "top": "발언 수 TOP", "unit": "건", "channel": "가장 활발한 채널", "hour": "가장 활발한 시간대", "hour_suffix": "시", "detected": "감지 (스팸·폭언 등)", "chart": "발언 수 TOP 5", "count": "건수"},
+    "ja": {"title": "📊 会話の観測レポート（記録{n}件・第三者目線）", "empty": "観測データがまだないよ。サーバーで会話が進むと、ここに記録がたまっていくよ。", "top": "発言数トップ", "unit": "件", "channel": "一番活発なチャンネル", "hour": "一番活発な時間帯", "hour_suffix": "時台", "detected": "検知（スパム・暴言など）", "aggro": "攻撃的・煽り発言", "rate": "検知率", "chart": "発言数トップ5", "count": "件数"},
+    "en": {"title": "📊 Conversation observation report ({n} messages recorded, third-person view)", "empty": "No observation data yet. Records will build up as people talk in the server.", "top": "Top talkers", "unit": " msgs", "channel": "Most active channel", "hour": "Most active hour", "hour_suffix": ":00", "detected": "Detections (spam, profanity, etc.)", "aggro": "Aggressive/taunting posts", "rate": "Detection rate", "chart": "Top 5 talkers", "count": "messages"},
+    "fil": {"title": "📊 Ulat ng obserbasyon sa usapan ({n} mensahe ang naitala, third-person view)", "empty": "Wala pang datos ng obserbasyon. Maiipon ito habang nag-uusap ang mga tao sa server.", "top": "Pinakamaraming nagsalita", "unit": " mensahe", "channel": "Pinaka-aktibong channel", "hour": "Pinaka-aktibong oras", "hour_suffix": ":00", "detected": "Mga detection (spam, profanidad, atbp.)", "aggro": "Mga agresibong post", "rate": "Detection rate", "chart": "Top 5 na nagsalita", "count": "mensahe"},
+    "la": {"title": "📊 Relatio observationis colloquii ({n} nuntii conscripti, oculis tertiae personae)", "empty": "Nondum data observationis sunt. Dum homines in servo colloquuntur, data colligentur.", "top": "Qui plurima locuti sunt", "unit": "", "channel": "Canale frequentissimum", "hour": "Hora frequentissima", "hour_suffix": " hora", "detected": "Detectiones (spam, convicia, cetera)", "aggro": "Nuntii aggressivi", "rate": "Ratio detectionum", "chart": "Quinque plurima locuti", "count": "nuntii"},
+    "ko": {"title": "📊 대화 관측 리포트 (기록 {n}건 · 제3자 시점)", "empty": "아직 관측 데이터가 없어. 서버에서 대화가 진행되면 여기에 기록이 쌓일 거야.", "top": "발언 수 TOP", "unit": "건", "channel": "가장 활발한 채널", "hour": "가장 활발한 시간대", "hour_suffix": "시", "detected": "감지 (스팸·폭언 등)", "aggro": "공격적·도발 발언", "rate": "감지율", "chart": "발언 수 TOP 5", "count": "건수"},
 }
 
 
@@ -2225,6 +2279,10 @@ def _analysis_summary(guild_name: str = "", lang: str = "ja") -> str:
             lines.append(f"- {r}: {c}{lb['unit']}")
     else:
         lines.append(f"{lb['detected']}: 0{lb['unit']}")
+    if st["total"]:
+        pct = round(100 * len(st["flagged"]) / st["total"], 1)
+        lines.append(f"{lb['rate']}: {pct}%")
+    lines.append(f"{lb['aggro']}: {st.get('aggro', 0)}{lb['unit']}")
     return "\n".join(lines)
 
 
@@ -2473,6 +2531,17 @@ WATCH_WORDS = [
 ]
 WATCH_EMOJIS = ["🫚", "🤓"]
 
+# 韓国語の煽り・暴言：これを含む投稿も即検知（警告・追放の対象になる）
+KOREAN_WATCH_WORDS = [
+    "시발", "씨발", "병신", "개새끼", "꺼져", "닥쳐", "좆", "엿먹어", "미친놈", "미친년",
+]
+
+# 煽り・攻撃的な言葉（分析レポートで「攻撃的・煽り発言」として数える）
+AGGRO_WORDS = [
+    "ざこ", "雑魚", "下手くそ", "へたくそ", "きもい", "うざい",
+    "黙ってろ", "だまってろ", "しょぼい", "弱すぎ", "よわすぎ",
+]
+
 
 def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
@@ -2495,6 +2564,9 @@ def _detect_spam(message: discord.Message) -> str | None:
     for e in WATCH_EMOJIS:
         if e in content:
             return f"監視絵文字「{e}」を検知"
+    for w in KOREAN_WATCH_WORDS:
+        if w in content:
+            return f"暴言（韓国語の煽り「{w}」）を検知"
     created = getattr(message.author, "created_at", None)
     if created is not None and url_count > 0:
         if datetime.now(timezone.utc) - created < timedelta(hours=24):
@@ -2945,6 +3017,45 @@ async def _watch_member(message: discord.Message, reason: str) -> None:
         )
 
 
+# 追放（キック/BAN）をすでに試した相手（guild_id, user_id）-> モード
+_expel_done: dict[tuple[int, int], str] = {}
+
+
+async def _try_expel(message: discord.Message, mode: str) -> str:
+    """暴言を繰り返すメンバーへの追放を試みる。結果の説明文を返す。
+    オーナーと管理者は対象外。ボットに権限が無い場合は、その旨を返す。"""
+    guild = message.guild
+    member = message.author
+    if guild is None or not isinstance(member, discord.Member):
+        return "対象をメンバーとして取得できなかった"
+    if member.id == guild.owner_id:
+        return "サーバーオーナーは追放できない"
+    if member.guild_permissions.administrator or member.guild_permissions.manage_messages:
+        return "管理者権限のあるメンバーは追放しない"
+    me = guild.me
+    if me is None:
+        return "ボットの権限を確認できなかった"
+    key = (guild.id, member.id)
+    if _expel_done.get(key) == mode:
+        return f"すでに{mode}を試した"
+    try:
+        if mode == "キック":
+            if not me.guild_permissions.kick_members:
+                return "ボットに「メンバーをキック」の権限がないため追放できなかった（権限の追加が必要）"
+            _expel_done[key] = mode
+            await member.kick(reason="暴言の繰り返し（tempusの自動追放）")
+            return "キック（追放）した"
+        if not me.guild_permissions.ban_members:
+            return "ボットに「メンバーをBAN」の権限がないため追放できなかった（権限の追加が必要）"
+        _expel_done[key] = mode
+        await member.ban(reason="暴言の繰り返し（tempusの自動追放）")
+        return "BAN（永久追放）した"
+    except discord.Forbidden:
+        return "権限不足で追放できなかった（相手がボットより上の役職の可能性）"
+    except discord.HTTPException as e:
+        return f"追放に失敗した（{e}）"
+
+
 async def check_and_log_spam(message: discord.Message) -> bool:
     """スパムっぽければログに残す。検知したら True（管理者も含め全員対象）。
     ログ用チャンネルがあればそこにも流す。"""
@@ -2980,8 +3091,9 @@ async def check_and_log_spam(message: discord.Message) -> bool:
         exclude_channel_id=message.channel.id,
     )
 
-    # 監視ワード（暴言）のときは、そのチャンネルで本人に警告も出す（回数つき・繰り返すと管理者へ通知）
-    m = re.search(r"暴言（監視ワード「(.+?)」）を検知", reason)
+    # 監視ワード（暴言）・韓国語の煽りのときは、そのチャンネルで本人に警告も出す
+    # （回数つき：3回目で管理者へ通知、5回目でキック、8回目でBANの追放を試みる）
+    m = re.search(r"暴言（(?:監視ワード|韓国語の煽り)「(.+?)」）を検知", reason)
     if m:
         now_ts = time.time()
         hits = [t for t in _profanity_hits[message.author.id] if now_ts - t <= 24 * 3600]
@@ -2997,12 +3109,29 @@ async def check_and_log_spam(message: discord.Message) -> bool:
                 await message.channel.send(
                     f"⚠️ {message.author.mention} 警告（2回目）だよ！「{m.group(1)}」は暴言だよ。次にまた言ったら管理者に通知するからね。"
                 )
-            else:
+            elif count <= 4:
+                tail = "次にまた言ったら追放（キック）するからね。" if count == 4 else ""
                 await message.channel.send(
-                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！暴言を繰り返しているので、管理者に通知しました。"
+                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！暴言を繰り返しているので、管理者に通知しました。{tail}"
                 )
                 await _alert_owner_dm(
                     f"🚨 暴言の繰り返し通知\n{message.author} さんが24時間以内に {count} 回目の暴言を投稿しました。\n・言葉: 「{m.group(1)}」\n・場所: #{getattr(message.channel, 'name', '')}（{message.guild}）\n・内容: {entry['content'][:100]}\n・投稿: {message.jump_url}"
+                )
+            else:
+                mode = "キック" if count < 8 else "BAN"
+                result = await _try_expel(message, mode)
+                print(f"[追放] {message.author} に{mode}を試行: {result}", flush=True)
+                exp_entry = _base_entry(message, "spam")
+                exp_entry["reason"] = f"暴言の繰り返し（{count}回目）で{mode}を試行: {result}"
+                exp_entry["flagged"] = True
+                log_entries.append(exp_entry)
+                del log_entries[:-LOG_KEEP]
+                asyncio.create_task(asyncio.to_thread(_save_detection_to_cloud, dict(exp_entry)))
+                await message.channel.send(
+                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！暴言を繰り返すので追放の手続きをしたよ。結果: {result}"
+                )
+                await _alert_owner_dm(
+                    f"🚨 暴言による追放の報告\n{message.author} さんが24時間以内に {count} 回目の暴言を投稿したため、{mode}を試しました。\n・結果: {result}\n・言葉: 「{m.group(1)}」\n・場所: #{getattr(message.channel, 'name', '')}（{message.guild}）"
                 )
         except discord.HTTPException:
             pass
@@ -3036,6 +3165,9 @@ ENSIS_HOUR = 20
 _ensis_target: dict = {}
 _ensis_last_day = ""
 _ensis_talk_until: dict[int, float] = {}
+# エンシスとの会話の記録（チャンネルごと）と、まとめ済みフラグ（会話が終わったら短く締める用）
+_ensis_chat_log: dict[int, list[tuple[str, str]]] = defaultdict(list)
+_ensis_summarized: set[int] = set()
 _ENSIS_OPENERS = [
     "やっほー、エンシス！今日もお話ししよう♪ 最近どう？",
     "エンシス、こんばんは！今日は何してたの？",
@@ -3084,11 +3216,49 @@ async def _discover_ensis() -> None:
     print("[エンシス] まだ見つかってない（投稿を見つけたら覚えます）")
 
 
+def _ensis_digest(guild_name: str) -> str:
+    """会話の分担：tempusが分析担当として、そのサーバーの様子を短く共有する。"""
+    st = _conversation_stats(guild_name)
+    if st["total"] == 0:
+        return ""
+    return (f"（分析担当から今日のサーバーの様子を共有：記録{st['total']}件・"
+            f"検知{len(st['flagged'])}件・攻撃的/煽り発言{st.get('aggro', 0)}件だよ）")
+
+
+async def _ensis_summary(log: list[tuple[str, str]]) -> str:
+    """エンシスとの会話の短いまとめ（AIが使えなければ往復数ベースの要約）。"""
+    rounds = sum(1 for who, _ in log if who == "エンシス")
+    try:
+        transcript = "\n".join(f"{who}: {text[:120]}" for who, text in log[-20:])
+        prompt = ("次のボット同士の会話を、日本語で2文以内・100字以内に短くまとめてください。"
+                  "話題と結論だけを書いてください。\n" + transcript)
+        text = await asyncio.to_thread(_groq_generate, [], prompt, None)
+        text = (text or "").strip()
+        if text:
+            return text[:200]
+    except Exception as e:
+        print(f"[エンシス] まとめ生成に失敗: {e}", flush=True)
+    return f"{rounds}往復のやりとりをしたよ。"
+
+
 async def _ensis_daily_loop() -> None:
     global _ensis_last_day
     await _discover_ensis()
     while True:
         await asyncio.sleep(60)
+        # エンシスとの会話の時間が終わっていたら、短いまとめを置いて締める
+        for ch_id, until in list(_ensis_talk_until.items()):
+            if time.time() >= until and ch_id not in _ensis_summarized and _ensis_chat_log.get(ch_id):
+                _ensis_summarized.add(ch_id)
+                ch = bot.get_channel(ch_id)
+                log = _ensis_chat_log.pop(ch_id, [])
+                if ch is not None and log:
+                    summary = await _ensis_summary(log)
+                    try:
+                        await ch.send(f"今日のエンシスとの会話はここまで。まとめ: {summary}")
+                        print("[エンシス] 会話のまとめを送信", flush=True)
+                    except Exception as e:
+                        print(f"[エンシス] まとめ送信に失敗: {e}", flush=True)
         now = datetime.now(JST)
         if now.hour == ENSIS_HOUR and now.minute <= 20:
             today = now.strftime("%Y-%m-%d")
@@ -3105,8 +3275,14 @@ async def _ensis_daily_loop() -> None:
                 print("[エンシス] チャンネルが見つからないので今日はスキップ")
                 continue
             try:
-                await channel.send(f"<@{_ensis_target['user_id']}> {random.choice(_ENSIS_OPENERS)}")
+                opener = f"<@{_ensis_target['user_id']}> {random.choice(_ENSIS_OPENERS)}"
+                digest = _ensis_digest(channel.guild.name if getattr(channel, "guild", None) else "")
+                if digest:
+                    opener += "\n" + digest
+                await channel.send(opener)
                 _ensis_talk_until[channel.id] = time.time() + 600
+                _ensis_chat_log[channel.id] = []
+                _ensis_summarized.discard(channel.id)
                 print(f"[エンシス] 今日の会話を開始: {_ensis_target.get('name')}")
             except Exception as e:
                 print(f"[エンシス] 送信に失敗: {e}")
@@ -3266,6 +3442,9 @@ async def on_message(message: discord.Message):
                 if reply:
                     if message.author.id == _ensis_target.get("user_id"):
                         _ensis_talk_until[message.channel.id] = time.time() + 600
+                        _ensis_chat_log[message.channel.id].append(("エンシス", (clean or "")[:200]))
+                        _ensis_chat_log[message.channel.id].append(("tempus", reply[:200]))
+                        del _ensis_chat_log[message.channel.id][:-40]
                     await send_thoughtful_reply(message, reply, clean)
         return
     # サーバー内では全投稿をログに記録（スパムっぽいものは検知つき）
