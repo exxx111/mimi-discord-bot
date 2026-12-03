@@ -467,6 +467,7 @@ def _system_prompt(user_id: int | None = None) -> str:
         + "フォートナイトの情報が付いていたら、最初に現在のバージョンと最新ニュース、次に次のアプデ予定、次におすすめの降り場（地名リストの中から、激戦区と安定降りを理由つきで1つずつ）、強い武器（武器プールの中からだけ選ぶ）、有利な立ち回り（序盤・中盤・終盤）の順で答えてください。ニュースは日付の新しい順に整理し、公式発表とリーク・噂を分けて伝え、それぞれ「プレイヤーへの影響（環境がどう変わるか）」まで短く分析してください。情報に無いバージョン・日付・武器名・地名は作らないでください。予定やリークの話は、公式確定ではないと分かるように書いてください。"
         + "アニメアドベンチャーの情報が付いていたら、【最新アプデ】【新ユニット】【コード】【次回アプデ】の見出しに分けて答えてください。キャラの情報が付いていたら【キャラ詳細】【覚醒（進化）素材】【素材の入手先】に分けて答えてください。情報に無いユニット名・素材・入手先は作らないでください。材料の中に「複数サイトで一致（確認済み）」とある情報は確認済みとして伝え、1つのサイトだけの情報はそのサイト名を添えてください。「未確認」と付いたユニットや「前回取得データ」と付いた情報は、その旨を添えて断定しないでください。各サイトの更新日が材料にあれば、古さが分かるよう日付も添えてください。"
         + "Robloxのゲーム情報が付いていたら、そのゲームについて、同時プレイ人数・累計訪問数・高評価率・最終更新の新しさといった数字から、人気の勢いや評価を分析（解読）して答えてください。対応するのは特定のゲームだけでなく、Robloxのゲーム全般です。数字は情報にあるものだけを使い、無い数字は作らないでください。"
+        + "アニメの作品情報が付いていたら、その作品について、まず短く結論を言ってから選択肢を提示する、アニメの会話の進め方で答えてください。話数・放送年・キャラ名・あらすじは情報にあるものだけを使い、無いものは作らないでください。あらすじが英語で付いていたら、日本語に直して伝えてください。"
         + "調べた情報が付いていない最新ニュースや天気は、知らないと正直に言ってください。"
         + (
             _LANG_INSTRUCTIONS[user_langs[user_id]]
@@ -2242,6 +2243,96 @@ def _fixed_update_reply(text: str) -> str | None:
     return "\n".join(lines)[:980]
 
 
+# ---------- アニメ情報の検索（全作品対応：AniList＋Wikipedia＋Web検索） ----------
+_ANIME_TITLE_STOP = {"会話", "話", "全部", "すべて", "最近", "今期", "おすすめ", "こと", "もの", "について", "情報", "質問", "感想", "考察"}
+
+
+def _anime_title_candidate(text: str) -> str:
+    """発言からアニメ作品名らしき部分を取り出す。取れなければ空文字。"""
+    t = (text or "").strip()
+    title = ""
+    m = re.search(r"[『「]?(.+?)[』」]?(?:のアニメ|ってアニメ|というアニメ)", t)
+    if m:
+        title = m.group(1)
+    if not title:
+        m = re.search(r"[『「]?(.+?)[』」]?の(?:考察|感想|分析)", t)
+        if m:
+            title = m.group(1)
+    if not title:
+        m = re.search(r"アニメ(?:の|版)?\s*[『「]?(.+?)[』」]?(?:について|の考察|の感想|感想|考察|を分析|を考察|って|とは|の話|を教えて|教えて|$)", t)
+        if m:
+            title = m.group(1)
+    title = (title or "").strip(" 　『』「」。、！？!?")
+    for w in ("tempus", "テンプス", "みみ", "について教えて", "について", "教えて", "知りたい", "の話をしよう", "の話", "を話そう"):
+        title = title.replace(w, "").strip(" 　、")
+    title = re.sub(r"(がしたい|したい|を言いたい|言いたい|しよう|する)+$", "", title).strip(" 　、")
+    if len(title) < 2 or len(title) > 30 or title in _ANIME_TITLE_STOP:
+        return ""
+    return title
+
+
+def _anilist_lookup(title: str) -> str:
+    """AniList（キー不要）でアニメ作品データ（話数・放送年・ジャンル・評価・制作会社）を取る。"""
+    try:
+        gql = (
+            "query ($s: String) { Media(search: $s, type: ANIME) { "
+            "title { romaji native } episodes seasonYear averageScore genres "
+            "description(asHtml: false) studios(isMain: true) { nodes { name } } } }"
+        )
+        req = urllib.request.Request(
+            "https://graphql.anilist.co",
+            data=json.dumps({"query": gql, "variables": {"s": title}}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; mimi-discord-bot/1.0)"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.load(resp)
+        m = (data.get("data") or {}).get("Media")
+        if not m:
+            return ""
+        ttl = (m.get("title") or {}).get("native") or (m.get("title") or {}).get("romaji") or title
+        bits = [f"作品名: {ttl}"]
+        if m.get("seasonYear"):
+            bits.append(f"放送年: {m['seasonYear']}")
+        if m.get("episodes"):
+            bits.append(f"話数: 全{m['episodes']}話")
+        if m.get("genres"):
+            bits.append("ジャンル: " + "・".join(m["genres"][:6]))
+        if m.get("averageScore"):
+            bits.append(f"平均スコア: {m['averageScore']}/100")
+        studios = [n.get("name", "") for n in ((m.get("studios") or {}).get("nodes") or [])]
+        if studios:
+            bits.append("制作: " + "、".join(studios))
+        desc = re.sub(r"<[^>]+>", "", m.get("description") or "").strip()
+        line = " / ".join(bits)
+        if desc:
+            line += f"\nあらすじ（英語）: {desc[:350]}"
+        return line
+    except Exception as e:
+        print(f"[調べもの] AniList取得に失敗: {e}", flush=True)
+        return ""
+
+
+def _anime_lookup(text: str) -> str:
+    """アニメ作品名が取れたら、その作品の情報を集めて返す（全作品対応）。"""
+    title = _anime_title_candidate(text)
+    if not title:
+        return ""
+    parts = []
+    al = _anilist_lookup(title)
+    if al:
+        parts.append("【作品データ（AniList）】\n" + al)
+    wiki = _wiki_lookup(title) or _wiki_lookup(f"{title} アニメ")
+    if wiki:
+        parts.append("【Wikipedia】\n" + wiki)
+    search = _web_search(f"{title} アニメ あらすじ 登場人物")
+    if search:
+        parts.append("【Web検索】\n" + search)
+    if parts:
+        print(f"[調べもの] アニメ情報: {title}", flush=True)
+    return "\n".join(parts)
+
+
 def _lookup_context(text: str) -> tuple[str, str]:
     """発言内容を見て、必要な調べものを実行し (種類, 結果テキスト) を返す。"""
     if _is_aa_question(text):
@@ -2253,6 +2344,10 @@ def _lookup_context(text: str) -> tuple[str, str]:
         return "Fortnite", _fortnite_context(text)
     if _is_update_question(text):
         return "アプデ情報", _game_update_lookup(text)
+    if "アニメ" in text or re.search(r"の(考察|感想)", text):
+        actx = _anime_lookup(text)
+        if actx:
+            return "アニメ", actx
     if "天気" in text:
         place = re.sub(r"(天気|予報|調べて|教えて|知りたい|今日|明日|明後日|現在|今|の|は|って|どう|かな|を|に|！|!|？|\?|。|、|\s)", "", text)
         if not place or len(place) > 10:
