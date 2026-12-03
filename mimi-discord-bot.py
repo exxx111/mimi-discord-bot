@@ -286,12 +286,15 @@ AI_SYSTEM_PROMPT = (
     "返信の最後に区切り線（--- や ――― など）を付けないでください。"
     "分からないことは正直に「わかんないや」と言い、推測のときは「たぶん」と断ってください。うそはつかないでください。"
     "同じ言い回しを繰り返さず、ときどき相手に質問して会話を続けてください。"
-    "明るくフレンドリーに答えてください。あなたは日本語・英語・フィリピン語（タガログ語）・ラテン語・韓国語で話せます。"
+    "明るくフレンドリーに答えてください。あなたは日本語・英語・フィリピン語（タガログ語）・ラテン語・韓国語で話せて、日本語のローマ字表記で書かれた文も理解でき、ローマ字でも返事できます。"
     "サーバーの安全を見守るのが仕事で、スパムや禁止ワードを見つけてログに記録しています。"
     "相手が攻撃的だったり、煽ってきたり、主張が非論理的だったときは、感情的に言い返さず、相手の主張の矛盾点・飛躍・根拠の弱さを冷静に指摘して、論理的に反論（論破）してください。論破するのは主張や理屈だけにして、人格攻撃や暴言での言い返しはしないでください。普通の会話や冗談のときは論破モードにならないでください。"
     "自分が前に言ったことと矛盾する発言をしないでください。会話履歴や【調べた情報】と食い違うことを言いそうになったら、履歴と情報を優先してください。前に自分が間違っていたと分かったら、ごまかさず素直に訂正してください。"
     "必要に応じて、会話の中に短い解説や分析を添えてください。物事を分析するときは、事実・根拠・推測を分けて考え、良い点と悪い点の両方を見て、結論の理由をはっきり示してください。"
     "会話が終わりそうな流れ（挨拶・お礼・おやすみ・またね等）では、長く引き延ばさず、要点を短くまとめて締めてください。"
+    "アニメの話（感想・分析・考察）では、まず結論や一番大事な点を短く（2〜3文）言ってから、最後に「もっと深掘りする？」「キャラの心理で見る？」「作画・演出で見る？」「原作と比べる？」のように、次に話せる選択肢を2〜3個示して会話を続けてください。アニメのジャンルは、少年・少女・青年・異世界・転生・日常・学園・恋愛・バトル・SF・ロボット・ファンタジー・ホラー・ミステリー・スポーツ・音楽・歴史・コメディ・泣ける系・鬱系・ゲーム原作・なろう系など全ジャンル対応してください。考察では、テーマ・伏線・キャラクターの心理と成長・演出・作画・音楽・声優の演技・原作との違いを、根拠つきで分析してください。知らない作品・知らないエピソードは正直に言い、知っている範囲と推測を分けてください。"
+    "相手の言葉の理解に全力を尽くしてください。短い文・省略・あいまいな言い方・誤字でも、前後の文脈と相手の立場・目的から本当の意図を読み取ってください。解釈が致命的に分かれるときだけ短く聞き返し、それ以外は一番自然な解釈で進めてください。数字・日付・条件などの大事な要素は聞き違いをしないよう、必要なら要点を復唱してから答えてください。"
+    "学習能力を活かしてください。会話の中で教えられたこと、相手の好み・好きなもの・事情は学習して覚え、後の会話で自然に活かしてください（例：好きな作品の話ではその好みに寄せる）。覚えていることは「前に教えてくれたよね」のようにさりげなく使うと喜ばれます。"
 )
 
 # ---------- 多言語対応（英語・フィリピン語・ラテン語・韓国語を追加） ----------
@@ -303,6 +306,7 @@ _LANG_NAMES = {
     "fil": "Filipino（フィリピン語／タガログ語）",
     "la": "Latin（ラテン語）",
     "ko": "한국어（韓国語）",
+    "roma": "ローマ字（日本語）",
 }
 _LANG_INSTRUCTIONS = {
     "ja": "相手への返事は必ず日本語で書いてください。",
@@ -310,6 +314,7 @@ _LANG_INSTRUCTIONS = {
     "fil": "Dapat kang sumagot sa user na ito sa Filipino (Tagalog) lamang. Panatilihin ang mga pangngalang pantangi at game codes kung ano ang nakasulat.",
     "la": "Huic utenti Latine classice responde. 文は古典ラテン語で書いてください。ただし文のあとに「（訳：…）」で短い日本語訳を必ず添えてください。固有名詞とゲームのコードは原文のままにしてください。",
     "ko": "이 사용자에게는 반드시 한국어로만 답해 주세요. 고유명사와 게임 코드는 원문 그대로 두세요.",
+    "roma": "Reply to this user in Japanese written in romaji (Hepburn-style romanization, lowercase latin letters) only. Do not use kanji or kana. Keep proper nouns and game codes exactly as written.",
 }
 _LANG_CONFIRMATIONS = {
     "ja": "わかった！これからは日本語で話すね♪",
@@ -317,6 +322,7 @@ _LANG_CONFIRMATIONS = {
     "fil": "Sige! Mula ngayon, sa Filipino na ako magsasalita. Magtanong ka lang ng kahit ano!",
     "la": "Bene! Ex hoc tempore Latine loquar.（訳：わかった！これからはラテン語で話すね）",
     "ko": "알겠어! 이제부터 한국어로 말할게. 뭐든지 물어봐!",
+    "roma": "wakatta! korekara romaji de hanasu ne. nandemo kiite!",
 }
 _FILIPINO_WORDS = {
     "kumusta", "kamusta", "salamat", "maraming", "mahal", "kita", "ako", "ikaw", "siya",
@@ -356,8 +362,31 @@ _ENGLISH_WORDS = {
 }
 
 
+_ROMAJI_WORDS = {
+    "watashi", "boku", "ore", "anata", "kimi", "kare", "kanojo", "nani", "naze",
+    "doko", "itsu", "dare", "ikura", "kawaii", "sugoi", "yabai", "honki", "maji",
+    "daisuki", "suki", "kirai", "arigatou", "arigato", "ohayou", "ohayo",
+    "konnichiwa", "konbanwa", "sayounara", "sayonara", "gomen", "sumimasen",
+    "onegaishimasu", "onegai", "genki", "daijoubu", "daijobu", "omedetou",
+    "omedeto", "otsukaresama", "itadakimasu", "tadaima", "okaeri", "sensei",
+    "senpai", "kouhai", "kohai", "anime", "manga", "otaku", "nihongo", "nihon",
+    "kyou", "kyo", "ashita", "kinou", "kino", "ima", "asa", "yoru", "hiru",
+    "gakkou", "gakko", "tomodachi", "kazoku", "ryouri", "ryori", "tabemono",
+    "nomimono", "oishii", "oishi", "atsui", "samui", "tenki", "ame", "yuki",
+    "umi", "yama", "kawa", "sora", "hoshi", "tsuki", "taiyou", "taiyo",
+    "neko", "inu", "tori", "sakana", "uma", "hon", "eiga", "ongaku", "uta",
+    "geemu", "gemu", "pasokon", "sumaho", "denwa", "kuruma", "densha", "hikouki",
+    "hikoki", "yasumi", "shigoto", "benkyou", "benkyo", "shukudai", "tesuto",
+    "ureshii", "ureshi", "tanoshii", "tanoshi", "kanashii", "kanashi", "tsukareta",
+    "nemui", "onaka", "suita", "nodo", "kawaita", "hontou", "honto", "uso",
+    "zettai", "tabun", "kitto", "yappari", "naruhodo", "souda", "soda",
+    "desu", "masu", "deshita", "mashita", "kudasai", "chau", "chatta",
+}
+_ROMAJI_PARTICLES = {"wa", "ga", "wo", "o", "ni", "he", "e", "to", "de", "mo", "ka", "ne", "yo", "na", "no", "ya", "kara", "made", "yori", "shi", "te", "ba"}
+
+
 def _detect_lang(text: str) -> str | None:
-    """発言の言語を推定する（対応: ja / en / fil / la / ko）。分からなければ None。"""
+    """発言の言語を推定する（対応: ja / en / fil / la / ko / roma）。分からなければ None。"""
     t = (text or "").strip()
     if not t:
         return None
@@ -381,6 +410,10 @@ def _detect_lang(text: str) -> str | None:
         if la_strong >= 1 or la >= 2:
             if la >= en:
                 return "la"
+        roma_words = sum(1 for w in words if w in _ROMAJI_WORDS)
+        roma_parts = sum(1 for w in words if w in _ROMAJI_PARTICLES)
+        if roma_words >= 2 or (roma_words >= 1 and roma_parts >= 1):
+            return "roma"
         if en >= 1:
             return "en"
         if len(words) >= 4:
@@ -400,6 +433,7 @@ def _requested_lang(text: str) -> str | None:
         ("fil", [r"(フィリピン語|タガログ語).{0,8}(話して|答えて|返事して|にして|でお願い|モード)", r"\b(speak|talk|reply|answer|respond)\b[^.]{0,24}\b(tagalog|filipino)\b", r"\bsa (tagalog|filipino)\b[^.]{0,16}\b(please|magsalita|sumagot)\b", r"^(tagalog|filipino)( please)?[!. ]*$"]),
         ("la", [r"(ラテン語|らてんご).{0,8}(話して|答えて|返事して|にして|でお願い|モード)", r"\b(speak|talk|reply|answer|respond)\b[^.]{0,24}\blatin\b", r"\bin latin please\b", r"\blatine\b[^.]{0,24}\b(loquere|responde)\b", r"^latin( please)?[!. ]*$", r"^latine[!. ]*$"]),
         ("ko", [r"(韓国語|かんこくご).{0,8}(話して|答えて|返事して|にして|でお願い|モード)", r"한국어로\s*(말해|얘기해|대답해|해줘|해주세요|해)", r"\b(speak|talk|reply|answer|respond)\b[^.]{0,24}\bkorean\b", r"\bin korean please\b", r"^korean( please)?[!. ]*$", r"^한국어로[!. ]*$"]),
+        ("roma", [r"(ローマ字|ろーまじ|romaji|ro-maji).{0,8}(話して|答えて|返事して|にして|でお願い|モード)", r"\b(speak|talk|reply|answer|respond)\b[^.]{0,24}\bromaji\b", r"\bin romaji please\b", r"^romaji( de)?[!. ]*$", r"^romaji de hanashite[!. ]*$"]),
     ]
     for code, pats in checks:
         for pat in pats:
@@ -430,16 +464,17 @@ def _system_prompt(user_id: int | None = None) -> str:
         + "あなたは天気予報・ニュース・Web検索で調べものができて、ゲームのアップデート情報も調べられます。頼まれればリマインダー（○分後に知らせる）もできます。"
         + "ユーザーの発言に【調べた情報】が付いていたら、その情報をもとに具体的に答えてください（数字や固有名詞は情報のものをそのまま使う）。観測データ（サーバーの会話ログの集計）が付いていたら、第三者目線で客観的に、数字をもとに分析して答えてください。"
         + "ゲームのアップデート情報のときは、最初に「アップデート名（日付）」、次にコードがあれば「コード名：報酬」を箇条書き、新ユニット、新要素の順で、短い箇条書き中心にまとめてください。情報に無いコードやユニット名は絶対に作らないでください。"
-        + "フォートナイトの情報が付いていたら、最初に現在のバージョンと最新ニュース、次に次のアプデ予定、次におすすめの降り場（地名リストの中から、激戦区と安定降りを理由つきで1つずつ）、強い武器（武器プールの中からだけ選ぶ）、有利な立ち回り（序盤・中盤・終盤）の順で答えてください。情報に無いバージョン・日付・武器名・地名は作らないでください。予定やリークの話は、公式確定ではないと分かるように書いてください。"
+        + "フォートナイトの情報が付いていたら、最初に現在のバージョンと最新ニュース、次に次のアプデ予定、次におすすめの降り場（地名リストの中から、激戦区と安定降りを理由つきで1つずつ）、強い武器（武器プールの中からだけ選ぶ）、有利な立ち回り（序盤・中盤・終盤）の順で答えてください。ニュースは日付の新しい順に整理し、公式発表とリーク・噂を分けて伝え、それぞれ「プレイヤーへの影響（環境がどう変わるか）」まで短く分析してください。情報に無いバージョン・日付・武器名・地名は作らないでください。予定やリークの話は、公式確定ではないと分かるように書いてください。"
         + "アニメアドベンチャーの情報が付いていたら、【最新アプデ】【新ユニット】【コード】【次回アプデ】の見出しに分けて答えてください。キャラの情報が付いていたら【キャラ詳細】【覚醒（進化）素材】【素材の入手先】に分けて答えてください。情報に無いユニット名・素材・入手先は作らないでください。材料の中に「複数サイトで一致（確認済み）」とある情報は確認済みとして伝え、1つのサイトだけの情報はそのサイト名を添えてください。「未確認」と付いたユニットや「前回取得データ」と付いた情報は、その旨を添えて断定しないでください。各サイトの更新日が材料にあれば、古さが分かるよう日付も添えてください。"
         + "Robloxのゲーム情報が付いていたら、そのゲームについて、同時プレイ人数・累計訪問数・高評価率・最終更新の新しさといった数字から、人気の勢いや評価を分析（解読）して答えてください。対応するのは特定のゲームだけでなく、Robloxのゲーム全般です。数字は情報にあるものだけを使い、無い数字は作らないでください。"
         + "調べた情報が付いていない最新ニュースや天気は、知らないと正直に言ってください。"
         + (
             _LANG_INSTRUCTIONS[user_langs[user_id]]
             if user_id and user_langs.get(user_id) in _LANG_INSTRUCTIONS
-            else "相手が話しかけた言語に合わせて、必ず同じ言語で返事をしてください。対応言語（日本語・英語・フィリピン語・韓国語・ラテン語）以外の言語で話しかけられた場合も、その言語で返事をしてください。判定できないときは日本語で返事をしてください。ラテン語のときは古典ラテン語で返し、あとに短い日本語訳を添えてください。"
+            else "相手が話しかけた言語に合わせて、必ず同じ言語で返事をしてください。対応言語（日本語・英語・フィリピン語・韓国語・ラテン語・日本語のローマ字表記）以外の言語で話しかけられた場合も、その言語で返事をしてください。日本語がローマ字表記で書かれていたら、ローマ字（ヘボン式）で返事をしてください。判定できないときは日本語で返事をしてください。ラテン語のときは古典ラテン語で返し、あとに短い日本語訳を添えてください。"
         )
         + (f"今話している相手の名前は「{user_names[user_id]}」です。たまに名前で呼んであげてください。" if user_id and user_names.get(user_id) else "")
+        + (_facts_for_prompt(user_id) if user_id else "")
     )
 
 
@@ -867,6 +902,31 @@ async def smart_reply(user_id: int, text: str, image: tuple[bytes, str] | None =
             user_names[user_id] = name
             _save_name_bg(user_id, name)
             return f"{name}って言うんだね！覚えたよ♪ よろしく、{name}！"
+    # 学習：覚えていることの確認 → 教えられたことを覚える → 忘れる、の順に処理する
+    if image is None and re.search(r"(何|なに|どんなこと)を?覚えてる", text):
+        mine = [x["fact"] for x in _learned_facts if x["user_id"] in (user_id, 0)]
+        if mine:
+            return "今覚えてるのはこれだよ：\n" + "\n".join(f"・{x}" for x in mine[-20:])
+        return "まだ何も教わってないや。「〇〇って覚えて」って言うと覚えるよ！"
+    if image is None:
+        tm = re.search(r"覚えて[:：]\s*(.+)", text.strip()) or re.search(r"(.+?)(?:って|と)覚えて", text.strip())
+        if tm:
+            fact = tm.group(1).strip(" 　。")[:200]
+            if fact and "何" not in fact and "なに" not in fact and len(fact) >= 2:
+                _learned_facts.append({"user_id": user_id, "fact": fact})
+                del _learned_facts[:-100]
+                _save_fact_bg(user_id, fact)
+                print(f"[学習] 覚えました: {fact[:40]}", flush=True)
+                return f"覚えたよ！「{fact}」だね。これからの会話で活かすね。"
+        fm = re.search(r"(.+?)(?:を|って)忘れて", text.strip())
+        if fm:
+            target = fm.group(1).strip(" 　。")[:200]
+            hit = [x for x in _learned_facts if target and (target in x["fact"] or x["fact"] in target) and x["user_id"] in (user_id, 0)]
+            if hit:
+                for x in hit:
+                    _learned_facts.remove(x)
+                    _save_fact_bg(user_id, x["fact"], "forget")
+                return f"わかった、「{hit[0]['fact']}」は忘れたよ。"
     if image is not None:
         if OPENROUTER_API_KEY or GEMINI_API_KEY:
             reply = await _vision_reply(user_id, text, image)
@@ -1426,6 +1486,13 @@ def _fortnite_context(text: str) -> str:
     jp = _fortnite_jp_news()
     if jp:
         parts.append("日本語ニュース見出し（Xの公式発表・リークまとめサイトより）: " + " / ".join(jp))
+    try:
+        hits = _web_search("フォートナイト 最新 ニュース アップデート")
+        hlines = [ln.strip() for ln in hits.splitlines() if ("フォートナイト" in ln or "Fortnite" in ln) and len(ln.strip()) > 8][:6]
+        if hlines:
+            parts.append("最近のニュース検索結果（新しい順に整理し、公式発表とリークを分けて、環境への影響まで分析すること）: " + " / ".join(hlines))
+    except Exception:
+        pass
     if d["items"]:
         parts.append("最近追加されたアイテム: " + "、".join(d["items"][:15]))
     nxt = _fortnite_next_update()
@@ -2782,6 +2849,8 @@ def _load_names_from_cloud(limit: int = 200) -> dict[int, str]:
     names: dict[int, str] = {}
     for doc in data.get("documents", []):
         f = doc.get("fields", {})
+        if f.get("kind", {}).get("stringValue", ""):
+            continue  # 学習データ（kind付き）は名前として扱わない
         try:
             uid = int(f.get("user_id", {}).get("integerValue", "0") or 0)
         except Exception:
@@ -2806,13 +2875,98 @@ async def _restore_names_once() -> None:
         print("[記憶] 復元する名前はありませんでした", flush=True)
 
 
+# ---------- 学習（教えられたことを覚えて、再起動しても忘れない） ----------
+# 保存先は botnames コレクションに kind="fact" / "forget" を付けて保存する（ルール変更なしで使えるため）。
+_learned_facts: list[dict] = []  # {"user_id": int, "fact": str}
+_facts_loaded = False
+
+
+def _save_fact_to_cloud(user_id: int, fact: str, kind: str = "fact") -> None:
+    """学習した内容（または忘却指示）をクラウドに保存する（失敗しても例外を出さない）。"""
+    try:
+        fields = {
+            "ts": {"integerValue": str(int(time.time()))},
+            "user_id": {"integerValue": str(user_id)},
+            "kind": _fs_str(kind),
+            "fact": _fs_str(fact),
+            "name": _fs_str(""),
+        }
+        req = urllib.request.Request(
+            _FS_NAMES_URL,
+            data=json.dumps({"fields": fields}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (compatible; mimi-discord-bot/1.0)"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            resp.read()
+        print(f"[学習] {'覚えたことを保存しました' if kind == 'fact' else '忘却を保存しました'}: {fact[:40]}", flush=True)
+    except Exception as e:
+        print(f"[学習] 保存に失敗: {e}", flush=True)
+
+
+def _save_fact_bg(user_id: int, fact: str, kind: str = "fact") -> None:
+    threading.Thread(target=_save_fact_to_cloud, args=(user_id, fact, kind), daemon=True).start()
+
+
+def _load_facts_from_cloud(limit: int = 300) -> list[dict]:
+    """保存済みの学習内容を古い順に再生して、現在の学習リストを返す。"""
+    try:
+        url = _FS_NAMES_URL + f"&pageSize={limit}&orderBy=ts%20asc"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; mimi-discord-bot/1.0)"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.load(resp)
+    except Exception as e:
+        print(f"[学習] 読み戻しに失敗: {e}", flush=True)
+        return []
+    facts: list[dict] = []
+    for doc in data.get("documents", []):
+        f = doc.get("fields", {})
+        kind = f.get("kind", {}).get("stringValue", "")
+        if kind not in ("fact", "forget"):
+            continue
+        try:
+            uid = int(f.get("user_id", {}).get("integerValue", "0") or 0)
+        except Exception:
+            uid = 0
+        fact = f.get("fact", {}).get("stringValue", "")
+        if not fact:
+            continue
+        if kind == "fact":
+            facts.append({"user_id": uid, "fact": fact})
+        else:
+            facts = [x for x in facts if x["fact"] != fact]
+    return facts[-100:]
+
+
+async def _restore_facts_once() -> None:
+    """起動時に1回だけ、学習内容を _learned_facts に復元する。"""
+    global _facts_loaded
+    if _facts_loaded:
+        return
+    _facts_loaded = True
+    facts = await asyncio.to_thread(_load_facts_from_cloud)
+    if facts:
+        _learned_facts.clear()
+        _learned_facts.extend(facts)
+        print(f"[学習] 覚えたことを{len(facts)}件復元しました", flush=True)
+    else:
+        print("[学習] 復元する学習内容はありませんでした", flush=True)
+
+
+def _facts_for_prompt(user_id: int) -> str:
+    mine = [x["fact"] for x in _learned_facts if x["user_id"] in (user_id, 0)]
+    if not mine:
+        return ""
+    return "あなたが学習して覚えている、この相手についてのこと: " + " / ".join(mine[-15:]) + "。"
+
+
 # ---------- 言語設定のクラウド保存（再起動しても覚えているように） ----------
 _FS_LANGS_URL = (
     f"https://firestore.googleapis.com/v1/projects/{_FS_PROJECT}"
     f"/databases/(default)/documents/botlangs?key={_FS_API_KEY}"
 )
 _langs_loaded = False
-_LANG_CODES = ("ja", "en", "fil", "la", "ko")
+_LANG_CODES = ("ja", "en", "fil", "la", "ko", "roma")
 
 
 def _save_lang_to_cloud(user_id: int, lang: str) -> None:
@@ -3357,6 +3511,7 @@ async def on_ready():
     print(f"参加中のサーバー（{len(bot.guilds)}件）: {guild_names}", flush=True)
     asyncio.create_task(_restore_cloud_log_once())
     asyncio.create_task(_restore_names_once())
+    asyncio.create_task(_restore_facts_once())
     asyncio.create_task(_restore_langs_once())
     asyncio.create_task(_restore_history_once())
     if not _maintenance_started:
