@@ -3536,6 +3536,28 @@ async def slash_log(interaction: discord.Interaction):
     await interaction.response.send_message(log_text(), ephemeral=True)
 
 
+@bot.tree.command(name="announce", description="お知らせをこのチャンネルに1回送る（管理者だけ）")
+@app_commands.default_permissions(manage_messages=True)
+@app_commands.describe(text="送りたいお知らせの本文")
+async def slash_announce(interaction: discord.Interaction, text: str):
+    is_admin = (
+        isinstance(interaction.user, discord.Member)
+        and interaction.user.guild_permissions.manage_messages
+    )
+    if not is_admin:
+        await interaction.response.send_message("お知らせはサーバーの管理者だけが送れるよ。", ephemeral=True)
+        return
+    body = (text or "").strip()
+    if not body:
+        await interaction.response.send_message("お知らせの本文が空だよ。", ephemeral=True)
+        return
+    if interaction.channel is None:
+        await interaction.response.send_message("チャンネルで使ってね。", ephemeral=True)
+        return
+    await interaction.channel.send(f"📢 **お知らせ**\n{body[:1800]}")
+    await interaction.response.send_message("お知らせを送ったよ。", ephemeral=True)
+    print(f"[お知らせ] {interaction.user} が #{getattr(interaction.channel, 'name', '?')} にお知らせを送信", flush=True)
+
 
 # ---------- じゃんけん ----------
 _janken_scores: dict[int, dict] = defaultdict(lambda: {"w": 0, "l": 0, "d": 0})
