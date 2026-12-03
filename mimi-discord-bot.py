@@ -3536,7 +3536,7 @@ async def slash_log(interaction: discord.Interaction):
     await interaction.response.send_message(log_text(), ephemeral=True)
 
 
-@bot.tree.command(name="announce", description="お知らせをこのチャンネルに1回送る（管理者だけ）")
+@bot.tree.command(name="お知らせ", description="お知らせをこのチャンネルに1回送る（管理者だけ）")
 @app_commands.default_permissions(manage_messages=True)
 @app_commands.describe(text="送りたいお知らせの本文")
 async def slash_announce(interaction: discord.Interaction, text: str):
