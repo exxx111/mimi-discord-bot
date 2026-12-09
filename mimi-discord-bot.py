@@ -2675,6 +2675,14 @@ FLAG_COOLDOWN = 30       # 同じ人を連続で記録しない間隔（秒）
 LOG_KEEP = 300           # ログの最大保持件数
 LOG_CHANNEL_NAMES = ["mimi-log", "みみログ", "spam-log", "警告botログ", "tempusログ", "マッキーログ"]
 
+IMAGE_REPEAT_COUNT = 3   # 同じ画像をこの回数
+IMAGE_REPEAT_WINDOW = 60  # この秒数以内に送ったら「画像の連打」
+
+# (guild_id, user_id) -> deque[(時刻, 画像の指紋)]
+_recent_images: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=30))
+# user_id -> 画像連打の検知時刻（24時間の警告カウンタ用）
+_image_spam_hits: dict[int, list[float]] = defaultdict(list)
+
 # (guild_id, user_id) -> deque[(時刻, 正規化した文, リンク数)]
 _recent_msgs: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=30))
 # (guild_id, user_id) -> 最後に記録した時刻
@@ -2756,6 +2764,24 @@ def _detect_spam(message: discord.Message) -> str | None:
         return f"同じ文を{REPEAT_WINDOW}秒以内に{REPEAT_COUNT}回"
     if len([h for h in recent_all if h[2] > 0]) >= LINK_COUNT:
         return f"リンク付き投稿を{LINK_WINDOW}秒以内に{LINK_COUNT}件"
+    return None
+
+
+def _detect_image_spam(message: discord.Message) -> str | None:
+    """同じ画像（ファイル名＋サイズが一致）を短時間に連打したら理由を返す。"""
+    images = [a for a in message.attachments if (a.content_type or "").startswith("image/")]
+    if not images:
+        return None
+    now = time.time()
+    key = (message.guild.id, message.author.id)
+    history = _recent_images[key]
+    for att in images:
+        history.append((now, (att.filename.lower(), att.size or 0)))
+    for att in images:
+        fp = (att.filename.lower(), att.size or 0)
+        n = len([h for h in history if now - h[0] <= IMAGE_REPEAT_WINDOW and h[1] == fp])
+        if n >= IMAGE_REPEAT_COUNT:
+            return f"同じ画像を{IMAGE_REPEAT_WINDOW}秒以内に{IMAGE_REPEAT_COUNT}回以上の連打"
     return None
 
 
@@ -3310,18 +3336,26 @@ async def check_and_log_spam(message: discord.Message) -> bool:
     ログ用チャンネルがあればそこにも流す。"""
     if message.guild is None:
         return False
-    reason = _detect_cross_channel(message) or _detect_spam(message)
+    reason = _detect_cross_channel(message) or _detect_spam(message) or _detect_image_spam(message)
     if not reason:
         return False
     key = (message.guild.id, message.author.id)
     now = time.time()
     if now - _last_flagged.get(key, 0) < FLAG_COOLDOWN:
+        # 記録は間引くが、画像の連打はクールダウン中でも投稿だけは削除する（規制）
+        if reason.startswith("同じ画像を"):
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
         return True  # 検知はしたが、連続記録を間引いた
     _last_flagged[key] = now
 
     entry = _base_entry(message, "spam")
     entry["reason"] = reason
     entry["flagged"] = True
+    if not entry["content"] and message.attachments:
+        entry["content"] = f"[画像] {message.attachments[0].filename}"
     await _watch_member(message, reason)
     log_entries.append(entry)
     del log_entries[:-LOG_KEEP]
@@ -3381,6 +3415,57 @@ async def check_and_log_spam(message: discord.Message) -> bool:
                 )
                 await _alert_owner_dm(
                     f"🚨 暴言による追放の報告\n{message.author} さんが24時間以内に {count} 回目の暴言を投稿したため、{mode}を試しました。\n・結果: {result}\n・言葉: 「{m.group(1)}」\n・場所: #{getattr(message.channel, 'name', '')}（{message.guild}）"
+                )
+        except discord.HTTPException:
+            pass
+
+    # 同じ画像の連打は「規制」する：その投稿を削除し、暴言と同じ警告カウンタで段階対応
+    if reason.startswith("同じ画像を"):
+        now_ts = time.time()
+        hits = [t for t in _image_spam_hits[message.author.id] if now_ts - t <= 24 * 3600]
+        hits.append(now_ts)
+        _image_spam_hits[message.author.id] = hits
+        count = len(hits)
+        deleted = False
+        try:
+            await message.delete()
+            deleted = True
+        except discord.HTTPException:
+            pass
+        print(f"[画像規制] {message.author} 画像連打{count}回目 削除={'成功' if deleted else '失敗（権限不足の可能性）'}", flush=True)
+        del_note = "その画像は削除したよ。" if deleted else "（画像の削除にはボットの権限追加が必要だよ）"
+        try:
+            if count == 1:
+                await message.channel.send(
+                    f"⚠️ {message.author.mention} 警告だよ！同じ画像の連打は荒らしになるよ。{del_note}この投稿はログに記録したからね。"
+                )
+            elif count == 2:
+                await message.channel.send(
+                    f"⚠️ {message.author.mention} 警告（2回目）だよ！同じ画像の連打はやめてね。{del_note}次にまたやったら管理者に通知するからね。"
+                )
+            elif count <= 4:
+                tail = "次にまたやったら追放（キック）するからね。" if count == 4 else ""
+                await message.channel.send(
+                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！画像の連打を繰り返しているので、管理者に通知しました。{del_note}{tail}"
+                )
+                await _alert_owner_dm(
+                    f"🚨 画像連打の繰り返し通知\n{message.author} さんが24時間以内に {count} 回目の画像連打をしました。\n・場所: #{getattr(message.channel, 'name', '')}（{message.guild}）\n・投稿: {message.jump_url}"
+                )
+            else:
+                mode = "キック" if count < 8 else "BAN"
+                result = await _try_expel(message, mode)
+                print(f"[追放] {message.author} に{mode}を試行: {result}", flush=True)
+                exp_entry = _base_entry(message, "spam")
+                exp_entry["reason"] = f"画像連打の繰り返し（{count}回目）で{mode}を試行: {result}"
+                exp_entry["flagged"] = True
+                log_entries.append(exp_entry)
+                del log_entries[:-LOG_KEEP]
+                asyncio.create_task(asyncio.to_thread(_save_detection_to_cloud, dict(exp_entry)))
+                await message.channel.send(
+                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！画像の連打を繰り返すので追放の手続きをしたよ。結果: {result}"
+                )
+                await _alert_owner_dm(
+                    f"🚨 画像連打による追放の報告\n{message.author} さんが24時間以内に {count} 回目の画像連打をしたため、{mode}を試しました。\n・結果: {result}\n・場所: #{getattr(message.channel, 'name', '')}（{message.guild}）"
                 )
         except discord.HTTPException:
             pass
@@ -3807,6 +3892,86 @@ async def slash_announce(interaction: discord.Interaction, text: str):
     await interaction.channel.send(f"📢 **お知らせ**\n{body[:1800]}")
     await interaction.response.send_message("お知らせを送ったよ。", ephemeral=True)
     print(f"[お知らせ] {interaction.user} が #{getattr(interaction.channel, 'name', '?')} にお知らせを送信", flush=True)
+
+
+@bot.tree.command(name="削除", description="このチャンネルの最近の投稿をまとめて削除する（管理者だけ）")
+@app_commands.default_permissions(manage_messages=True)
+@app_commands.describe(count="消す件数（1〜100）")
+async def slash_delete(interaction: discord.Interaction, count: int):
+    is_admin = (
+        isinstance(interaction.user, discord.Member)
+        and interaction.user.guild_permissions.manage_messages
+    )
+    if not is_admin:
+        await interaction.response.send_message("削除はサーバーの管理者だけができるよ。", ephemeral=True)
+        return
+    if interaction.channel is None or not hasattr(interaction.channel, "purge"):
+        await interaction.response.send_message("テキストチャンネルで使ってね。", ephemeral=True)
+        return
+    n = max(1, min(100, count))
+    await interaction.response.defer(ephemeral=True)
+    try:
+        deleted = await interaction.channel.purge(limit=n)
+    except discord.Forbidden:
+        await interaction.followup.send("ボットに「メッセージの管理」権限がないから消せなかった…。ボットの再招待（権限つき）が必要だよ。", ephemeral=True)
+        return
+    except discord.HTTPException as e:
+        await interaction.followup.send(f"削除に失敗したよ（{e}）", ephemeral=True)
+        return
+    await interaction.followup.send(f"{len(deleted)}件の投稿を削除したよ。", ephemeral=True)
+    print(f"[削除] {interaction.user} が #{getattr(interaction.channel, 'name', '?')} で {len(deleted)} 件を削除", flush=True)
+
+
+@bot.tree.command(name="ミュート", description="指定したメンバーをボイスチャンネルでミュートする（管理者だけ）")
+@app_commands.default_permissions(manage_messages=True)
+@app_commands.describe(member="ミュートするメンバー")
+async def slash_vmute(interaction: discord.Interaction, member: discord.Member):
+    is_admin = (
+        isinstance(interaction.user, discord.Member)
+        and interaction.user.guild_permissions.manage_messages
+    )
+    if not is_admin:
+        await interaction.response.send_message("ミュートはサーバーの管理者だけができるよ。", ephemeral=True)
+        return
+    if member.voice is None or member.voice.channel is None:
+        await interaction.response.send_message(f"{member.display_name} は今ボイスチャンネルに入っていないよ。入っているときに使ってね。", ephemeral=True)
+        return
+    try:
+        await member.edit(mute=True, reason="tempusの/ミュート（管理者操作）")
+    except discord.Forbidden:
+        await interaction.response.send_message("ボットに「メンバーをミュート」権限がないからできなかった…。ボットの再招待（権限つき）が必要だよ。", ephemeral=True)
+        return
+    except discord.HTTPException as e:
+        await interaction.response.send_message(f"ミュートに失敗したよ（{e}）", ephemeral=True)
+        return
+    await interaction.response.send_message(f"🔇 {member.display_name} をボイスチャンネルでミュートしたよ。", ephemeral=True)
+    print(f"[ミュート] {interaction.user} が {member} をVCミュート", flush=True)
+
+
+@bot.tree.command(name="ミュート解除", description="指定したメンバーのボイスミュートを解除する（管理者だけ）")
+@app_commands.default_permissions(manage_messages=True)
+@app_commands.describe(member="ミュートを解除するメンバー")
+async def slash_vunmute(interaction: discord.Interaction, member: discord.Member):
+    is_admin = (
+        isinstance(interaction.user, discord.Member)
+        and interaction.user.guild_permissions.manage_messages
+    )
+    if not is_admin:
+        await interaction.response.send_message("ミュート解除はサーバーの管理者だけができるよ。", ephemeral=True)
+        return
+    if member.voice is None or member.voice.channel is None:
+        await interaction.response.send_message(f"{member.display_name} は今ボイスチャンネルに入っていないよ。", ephemeral=True)
+        return
+    try:
+        await member.edit(mute=False, reason="tempusの/ミュート解除（管理者操作）")
+    except discord.Forbidden:
+        await interaction.response.send_message("ボットに「メンバーをミュート」権限がないからできなかった…。ボットの再招待（権限つき）が必要だよ。", ephemeral=True)
+        return
+    except discord.HTTPException as e:
+        await interaction.response.send_message(f"解除に失敗したよ（{e}）", ephemeral=True)
+        return
+    await interaction.response.send_message(f"🔊 {member.display_name} のミュートを解除したよ。", ephemeral=True)
+    print(f"[ミュート解除] {interaction.user} が {member} のVCミュートを解除", flush=True)
 
 
 # ---------- じゃんけん ----------
