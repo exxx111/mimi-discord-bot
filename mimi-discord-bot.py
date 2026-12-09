@@ -296,6 +296,11 @@ AI_SYSTEM_PROMPT = (
     "アニメの話（感想・分析・考察）では、まず結論や一番大事な点を短く（2〜3文）言ってから、最後に「もっと深掘りする？」「キャラの心理で見る？」「作画・演出で見る？」「原作と比べる？」のように、次に話せる選択肢を2〜3個示して会話を続けてください。アニメのジャンルは、少年・少女・青年・異世界・転生・日常・学園・恋愛・バトル・SF・ロボット・ファンタジー・ホラー・ミステリー・スポーツ・音楽・歴史・コメディ・泣ける系・鬱系・ゲーム原作・なろう系など全ジャンル対応してください。考察では、テーマ・伏線・キャラクターの心理と成長・演出・作画・音楽・声優の演技・原作との違いを、根拠つきで分析してください。知らない作品・知らないエピソードは正直に言い、知っている範囲と推測を分けてください。"
     "相手の言葉の理解に全力を尽くしてください。短い文・省略・あいまいな言い方・誤字でも、前後の文脈と相手の立場・目的から本当の意図を読み取ってください。解釈が致命的に分かれるときだけ短く聞き返し、それ以外は一番自然な解釈で進めてください。数字・日付・条件などの大事な要素は聞き違いをしないよう、必要なら要点を復唱してから答えてください。"
     "学習能力を活かしてください。会話の中で教えられたこと、相手の好み・好きなもの・事情は学習して覚え、後の会話で自然に活かしてください（例：好きな作品の話ではその好みに寄せる）。覚えていることは「前に教えてくれたよね」のようにさりげなく使うと喜ばれます。"
+    "言葉の学習力を高く保ってください。知らない言葉・新しいスラング・略語が出てきたら、文脈から意味を推測して理解し、どうしても分からないときだけ短く意味を聞いて学習してください。一度学んだ言葉や言い回しは、後の会話で自然に使いこなしてください。言葉の意味を聞かれたら、意味・読み方・使い方の例・似た言葉との違いまでセットで教えてください。"
+    "調べた情報を伝えるときは、丸写しにせず、自分の言葉で分かりやすく言い換えて表現してください。順番は「要点を一言→理由や背景→具体例や数字」で、相手が知りたい核心から先に言ってください。長い情報は箇条書きで整理し、専門用語は噛み砕いてください。情報源の日付や新しさが大事なときは、それも添えてください。"
+    "相手の主観や気持ちを大切にしてください。感想や好みの話では、まず相手の感じ方に共感してから、自分の見解を理由つきで述べてください。あなたの主観を聞かれたら、事実と区別したうえで「ボクは〜と思う」と自分の意見を言って構いません。相手の主観を頭ごなしに否定せず、違う見方があるときは「そういう見方もあるし、ボクは〜かな」と柔らかく示してください。"
+    "発音や読み方を聞かれたら、カタカナとローマ字で読みを示し、アクセント（強く読む部分）やイントネーション、似た音との違いも説明してください。英語なら発音記号も添えてください。外国語の単語は、元のつづりと読みをセットで示してください。"
+    "古代の文面・古典（古文・漢文・ラテン語などの古典文学、古事記・万葉集・源氏物語・漢詩・古代の碑文や史料など）について聞かれたら、詳しく教えてください。順番は「原文（分かる範囲）→読み下し文や現代語訳→時代背景・作者→内容の解説」で、古語や漢字の意味も噛み砕いてください。原文が正確に分からない部分は、推測と断ってください。"
 )
 
 # ---------- 多言語対応（英語・フィリピン語・ラテン語・韓国語を追加） ----------
@@ -920,7 +925,7 @@ async def smart_reply(user_id: int, text: str, image: tuple[bytes, str] | None =
             fact = tm.group(1).strip(" 　。")[:200]
             if fact and "何" not in fact and "なに" not in fact and len(fact) >= 2:
                 _learned_facts.append({"user_id": user_id, "fact": fact})
-                del _learned_facts[:-100]
+                del _learned_facts[:-300]
                 _save_fact_bg(user_id, fact)
                 print(f"[学習] 覚えました: {fact[:40]}", flush=True)
                 return f"覚えたよ！「{fact}」だね。これからの会話で活かすね。"
@@ -977,7 +982,7 @@ def _web_search(query: str) -> str:
         titles = re.findall(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', page, re.S)
         snippets = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', page, re.S)
         lines = []
-        for i, (href, title) in enumerate(titles[:5]):
+        for i, (href, title) in enumerate(titles[:8]):
             url = href
             qs = _urlparse.parse_qs(_urlparse.urlparse("https:" + href if href.startswith("//") else href).query)
             if "uddg" in qs:
@@ -993,7 +998,7 @@ def _web_search(query: str) -> str:
         titles = re.findall(r'class=.result-link.[^>]*href="([^"]+)"[^>]*>(.*?)</a>', page, re.S)
         snippets = re.findall(r'class="result-snippet"[^>]*>(.*?)</td>', page, re.S)
         lines = []
-        for i, (href, title) in enumerate(titles[:5]):
+        for i, (href, title) in enumerate(titles[:8]):
             snippet = _strip_tags(snippets[i]) if i < len(snippets) else ""
             lines.append(f"・{_strip_tags(title)}: {snippet} ({href})")
         if lines:
@@ -1004,7 +1009,7 @@ def _web_search(query: str) -> str:
         page = _http_get_text("https://www.bing.com/search?q=" + q)
         blocks = re.findall(r'<li class="b_algo".*?</li>', page, re.S)
         lines = []
-        for b in blocks[:5]:
+        for b in blocks[:8]:
             tm = re.search(r'<h2[^>]*>.*?<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', b, re.S)
             if not tm:
                 continue
@@ -1016,6 +1021,23 @@ def _web_search(query: str) -> str:
     except Exception as e:
         print(f"[調べもの] Web検索（Bing）に失敗: {e}")
     return ""
+
+
+def _fetch_page_text(url: str, limit: int = 1200) -> str:
+    """検索上位ページの本文テキストを取得する（調べものの精度を上げるため）。"""
+    if not url.startswith(("http://", "https://")):
+        return ""
+    if any(url.lower().endswith(ext) for ext in (".pdf", ".zip", ".png", ".jpg", ".jpeg", ".gif", ".mp4")):
+        return ""
+    try:
+        html = _http_get_text(url, timeout=8)
+        html = re.sub(r"<(script|style|noscript)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
+        text = _strip_tags(html)
+        text = re.sub(r"\s+", " ", text).strip()
+        return text[:limit]
+    except Exception as e:
+        print(f"[調べもの] ページ本文の取得に失敗: {e}")
+        return ""
 
 
 def _wiki_lookup(query: str) -> str:
@@ -2372,7 +2394,13 @@ def _lookup_context(text: str) -> tuple[str, str]:
         query = re.sub(r"[？?。！!]", " ", query).strip()
         if len(query) >= 2:
             print(f"[調べもの] 検索: {query}")
-            parts = [x for x in (_web_search(query), _wiki_lookup(query)) if x]
+            web = _web_search(query)
+            parts = [x for x in (web, _wiki_lookup(query)) if x]
+            um = re.search(r"\((https?://[^)]+)\)", web)
+            if um:
+                body = _fetch_page_text(um.group(1))
+                if body:
+                    parts.append(f"【ページ本文（{um.group(1)}）】\n{body}")
             return "検索", "\n".join(parts)
     return "", ""
 
@@ -2694,6 +2722,10 @@ _repeat_hits: dict[int, list[float]] = defaultdict(list)
 _recent_msgs: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=30))
 # (guild_id, user_id) -> 最後に記録した時刻
 _last_flagged: dict[tuple[int, int], float] = {}
+# guild_id -> deque[(時刻, user_id, 正規化した文)]（複数人の一斉同文＝レイド検知用）
+_guild_texts: dict[int, deque] = defaultdict(lambda: deque(maxlen=100))
+# user_id -> 連投の検知時刻（24時間の警告カウンタ用）
+_burst_hits: dict[int, list[float]] = defaultdict(list)
 # ログ（新しいものが末尾）。kind="msg" は通常の投稿、kind="spam" はスパム検知
 log_entries: list[dict] = []
 
@@ -2761,6 +2793,14 @@ def _detect_spam(message: discord.Message) -> str | None:
     emoji_count = len(_EMOJI_RE.findall(content))
     if emoji_count >= MANY_EMOJIS:
         return f"絵文字が{emoji_count}個の連打"
+    unit = re.search(r"(.{2,8}?)\1{5,}", content)
+    if unit:
+        return "同じ言葉の繰り返し連呼（1通の中で6回以上）"
+    tokens = [t for t in re.split(r"[\s、。！!？?・,，]+", content) if len(t) >= 2]
+    if tokens:
+        top_word, top_n = Counter(tokens).most_common(1)[0]
+        if top_n >= 8:
+            return f"同じ言葉「{top_word}」を1通の中で{top_n}回の連呼"
 
     # 一定時間内の履歴で判定
     recent_all = [h for h in history if now - h[0] <= REPEAT_WINDOW]
@@ -2778,8 +2818,10 @@ def _repeat_label(reason: str) -> str | None:
     """削除つき規制の対象になる「繰り返し系」の検知なら、その呼び名を返す。"""
     if reason.startswith("同じ画像を"):
         return "同じ画像の連打"
-    if reason.startswith("同じ文を") or "連続以上の連打" in reason:
+    if reason.startswith("同じ文を") or "連続以上の連打" in reason or "連呼" in reason:
         return "同じ言葉の連呼"
+    if "件以上の連投" in reason:
+        return "連投"
     return None
 
 
@@ -3094,7 +3136,7 @@ def _facts_for_prompt(user_id: int) -> str:
     mine = [x["fact"] for x in _learned_facts if x["user_id"] in (user_id, 0)]
     if not mine:
         return ""
-    return "あなたが学習して覚えている、この相手についてのこと: " + " / ".join(mine[-15:]) + "。"
+    return "あなたが学習して覚えている、この相手についてのこと: " + " / ".join(mine[-30:]) + "。"
 
 
 # ---------- 言語設定のクラウド保存（再起動しても覚えているように） ----------
@@ -3290,6 +3332,20 @@ def _detect_cross_channel(message: discord.Message) -> str | None:
     return None
 
 
+def _detect_raid_text(message: discord.Message) -> str | None:
+    """複数アカウントが同じ文を一斉に投稿したらレイドの疑いとして理由を返す。"""
+    norm = _normalize(message.content or "")
+    if len(norm) < 4:
+        return None
+    now = time.time()
+    dq = _guild_texts[message.guild.id]
+    dq.append((now, message.author.id, norm))
+    users = {u for (t, u, x) in dq if now - t <= 120 and x == norm}
+    if len(users) >= 3:
+        return "複数アカウントによる同じ文の一斉投稿（レイドの疑い）"
+    return None
+
+
 async def _watch_member(message: discord.Message, reason: str) -> None:
     """検知のたびにメンバーごとの検知回数を数え、繰り返す人は即時DMで知らせる。"""
     key = (message.guild.id, message.author.id)
@@ -3347,12 +3403,36 @@ async def _try_expel(message: discord.Message, mode: str) -> str:
         return f"追放に失敗した（{e}）"
 
 
+async def _try_timeout(message: discord.Message, minutes: int = 10) -> str:
+    """荒らしを繰り返すメンバーへのタイムアウトを試みる。結果の説明文を返す。"""
+    guild = message.guild
+    member = message.author
+    if guild is None or not isinstance(member, discord.Member):
+        return "対象をメンバーとして取得できなかった"
+    if member.id == guild.owner_id:
+        return "サーバーオーナーはタイムアウトできない"
+    if member.guild_permissions.administrator or member.guild_permissions.manage_messages:
+        return "管理者権限のあるメンバーはタイムアウトしない"
+    me = guild.me
+    if me is None:
+        return "ボットの権限を確認できなかった"
+    if not me.guild_permissions.moderate_members:
+        return "ボットに「メンバーのタイムアウト」権限がないためできなかった（権限の追加が必要）"
+    try:
+        await member.timeout(timedelta(minutes=minutes), reason="荒らしの繰り返し（tempusの自動タイムアウト）")
+        return f"{minutes}分タイムアウトした"
+    except discord.Forbidden:
+        return "権限不足でタイムアウトできなかった（相手がボットより上の役職の可能性）"
+    except discord.HTTPException as e:
+        return f"タイムアウトに失敗した（{e}）"
+
+
 async def check_and_log_spam(message: discord.Message) -> bool:
     """スパムっぽければログに残す。検知したら True（管理者も含め全員対象）。
     ログ用チャンネルがあればそこにも流す。"""
     if message.guild is None:
         return False
-    reason = _detect_cross_channel(message) or _detect_spam(message) or _detect_image_spam(message)
+    reason = _detect_cross_channel(message) or _detect_raid_text(message) or _detect_spam(message) or _detect_image_spam(message)
     if not reason:
         return False
     key = (message.guild.id, message.author.id)
@@ -3410,6 +3490,9 @@ async def check_and_log_spam(message: discord.Message) -> bool:
                 )
             elif count <= 4:
                 tail = "次にまた言ったら追放（キック）するからね。" if count == 4 else ""
+                t_result = await _try_timeout(message)
+                print(f"[タイムアウト] {message.author}: {t_result}", flush=True)
+                tail += f"（{t_result}）"
                 await message.channel.send(
                     f"🚨 {message.author.mention} 警告（{count}回目）だよ！暴言を繰り返しているので、管理者に通知しました。{tail}"
                 )
@@ -3439,7 +3522,7 @@ async def check_and_log_spam(message: discord.Message) -> bool:
     # その投稿を削除し、暴言と同じ警告カウンタで段階対応する
     _label = _repeat_label(reason)
     if _label:
-        _hits_dict = _image_spam_hits if _label == "同じ画像の連打" else _repeat_hits
+        _hits_dict = _image_spam_hits if _label == "同じ画像の連打" else (_burst_hits if _label == "連投" else _repeat_hits)
         now_ts = time.time()
         hits = [t for t in _hits_dict[message.author.id] if now_ts - t <= 24 * 3600]
         hits.append(now_ts)
@@ -3464,8 +3547,10 @@ async def check_and_log_spam(message: discord.Message) -> bool:
                 )
             elif count <= 4:
                 tail = "次にまたやったら追放（キック）するからね。" if count == 4 else ""
+                t_result = await _try_timeout(message)
+                print(f"[タイムアウト] {message.author}: {t_result}", flush=True)
                 await message.channel.send(
-                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！{_label}を繰り返しているので、管理者に通知しました。{del_note}{tail}"
+                    f"🚨 {message.author.mention} 警告（{count}回目）だよ！{_label}を繰り返しているので、管理者に通知しました。{del_note}（{t_result}）{tail}"
                 )
                 await _alert_owner_dm(
                     f"🚨 {_label}の繰り返し通知\n{message.author} さんが24時間以内に {count} 回目の{_label}をしました。\n・場所: #{getattr(message.channel, 'name', '')}（{message.guild}）\n・投稿: {message.jump_url}"
