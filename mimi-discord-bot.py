@@ -33,6 +33,7 @@ import io
 import json
 import os
 import re
+import sys
 import time
 import random
 import asyncio
@@ -94,14 +95,16 @@ def start_keep_alive() -> bool:
     return True
 
 
-# ---------- 常時稼働の維持（スリープ防止＆24時間ごとの自動再起動） ----------
+# ---------- 常時稼働の維持（スリープ防止＆7日ごとの自動再起動） ----------
 # Render無料プランは、しばらく外部からのアクセスが無いとスリープしてしまう。
-# そこで10分ごとに自分のURLへアクセスして眠らないようにし、
-# 起動から24時間たったらプロセスを終了してRenderに立ち上げ直させる
+# そこで5分ごとに自分のURLへアクセスして眠らないようにし、
+# 起動から7日たったらプロセスを終了してRenderに立ち上げ直させる
 # （終了するとRenderが自動で再起動する。再起動でメモリ内のログはリセットされる）。
+# 2026-12-21: オフラインが長引く問題への対策として、ping間隔を10分→5分に短縮し、
+# 再起動間隔を24時間→7日に延長した（再起動のたびに落ちる時間を減らすため）。
 SELF_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://mimi-discord-bot-6ol5.onrender.com")
-PING_INTERVAL = 600          # 自己アクセスの間隔（秒）
-RESTART_AFTER = 24 * 3600    # 自動再起動までの時間（秒）
+PING_INTERVAL = 300          # 自己アクセスの間隔（秒）
+RESTART_AFTER = 7 * 24 * 3600    # 自動再起動までの時間（秒）
 _started_at = time.time()
 _maintenance_started = False
 
@@ -126,7 +129,7 @@ async def _maintenance_loop() -> None:
         await asyncio.sleep(PING_INTERVAL)
         await asyncio.to_thread(_self_ping)
         if time.time() - _started_at >= RESTART_AFTER:
-            print("起動から24時間たったので、自動で再起動します", flush=True)
+            print("起動から7日たったので、自動で再起動します", flush=True)
             await asyncio.sleep(1)
             os._exit(0)  # プロセス終了 → Renderが自動で再起動する
 
@@ -4116,4 +4119,24 @@ if __name__ == "__main__":
         raise SystemExit("環境変数 DISCORD_TOKEN が未設定です。Botのトークンを設定してから起動してね。")
     # PORT がある環境（Render等）でのみ keep-alive を起動する
     start_keep_alive()
-    bot.run(token)
+    # Discord のレート制限（429）でログインに失敗しても、プロセスを落として
+    # Renderに即再起動させると、ログイン試行が連打になって制限が長引く。
+    # 失敗したら間隔を空けてから自分を再実行し、制限が解けるのを待つ。
+    # 待っている間も keep-alive サーバーは生きているので、Render側は落ちない。
+    # 待機時間は環境変数で次のプロセスへ引き継ぎ、失敗が続くほど間隔を空ける
+    try:
+        _login_wait = int(os.environ.get("_TEMPUS_LOGIN_WAIT", "60"))
+    except ValueError:
+        _login_wait = 60
+    while True:
+        try:
+            bot.run(token)
+            break
+        except discord.LoginFailure:
+            raise SystemExit("DISCORD_TOKEN が正しくありません。トークンを確認してね。")
+        except Exception as e:
+            print(f"ログインに失敗しました（{type(e).__name__}: {e}）。"
+                  f"{_login_wait}秒待ってから再試行します", flush=True)
+            time.sleep(_login_wait)
+            os.environ["_TEMPUS_LOGIN_WAIT"] = str(min(_login_wait * 2, 900))
+            os.execv(sys.executable, [sys.executable] + sys.argv)
