@@ -29,6 +29,7 @@ Render等のWebサービスで動かす場合:
 """
 
 import base64
+import contextlib
 import io
 import json
 import os
@@ -159,23 +160,63 @@ def _strip_trailing_rules(text: str) -> str:
     return "\n".join(lines).rstrip()
 
 
+# Discord APIのレート制限（429）対策。ブロック中に送信を繰り返すと制限が長引くので、
+# 429を受けたら15分間は送信系のAPI呼び出しを止めて、制限が解けるのを待つ。
+_api_blocked_until = 0.0
+
+
+def _api_blocked() -> bool:
+    return time.time() < _api_blocked_until
+
+
+def _note_api_error(e: Exception) -> bool:
+    """429ならクールダウンに入る。429だったらTrueを返す。"""
+    global _api_blocked_until
+    if isinstance(e, discord.HTTPException) and e.status == 429:
+        if not _api_blocked():
+            print("[制限] Discord APIのレート制限（429）。15分間送信を止めて待機します", flush=True)
+        _api_blocked_until = time.time() + 900
+        return True
+    return False
+
+
+@contextlib.asynccontextmanager
+async def _safe_typing(channel):
+    """「入力中…」表示。制限中は出さず、429でも例外で落とさない。"""
+    if _api_blocked():
+        yield
+        return
+    try:
+        async with channel.typing():
+            yield
+    except discord.HTTPException as e:
+        if not _note_api_error(e):
+            raise
+
+
 async def send_thoughtful_reply(message: discord.Message, reply: str, source_text: str = "") -> None:
     """すぐ返さず、「入力中…」を出して少し考えてから返事する。
 
     考える時間は返信の長さで変わる（長い返事ほど少し長く考える）。
     質問っぽい文には、ちょっぴり長めに考える。
     """
+    if _api_blocked():
+        return
     reply = _strip_trailing_rules(reply)
     think = 1.2 + len(reply) * 0.05 + random.uniform(0, 0.8)
     if "？" in source_text or "?" in source_text or "なに" in source_text or "何" in source_text or "どう" in source_text:
         think += 0.8
     think = min(think, 5.0)
     try:
-        async with message.channel.typing():
+        async with _safe_typing(message.channel):
             await asyncio.sleep(think)
     except Exception:
         await asyncio.sleep(min(think, 2.0))
-    await message.channel.send(reply)
+    try:
+        await message.channel.send(reply)
+    except discord.HTTPException as e:
+        if not _note_api_error(e):
+            raise
 
 
 
@@ -2856,13 +2897,15 @@ def _find_log_channel(guild: discord.Guild):
 
 async def _post_log(guild: discord.Guild, text: str, exclude_channel_id: int | None = None) -> None:
     """ログ用チャンネルがあれば、そこにログを流す。"""
+    if _api_blocked():
+        return
     log_ch = _find_log_channel(guild)
     if log_ch is None or log_ch.id == exclude_channel_id:
         return
     try:
         await log_ch.send(text)
-    except discord.HTTPException:
-        pass
+    except discord.HTTPException as e:
+        _note_api_error(e)
 
 
 def _base_entry(message: discord.Message, kind: str) -> dict:
@@ -3476,7 +3519,7 @@ async def check_and_log_spam(message: discord.Message) -> bool:
     # 監視ワード（暴言）・韓国語の煽りのときは、そのチャンネルで本人に警告も出す
     # （回数つき：3回目で管理者へ通知、5回目でキック、8回目でBANの追放を試みる）
     m = re.search(r"暴言（(?:監視ワード|韓国語の煽り)「(.+?)」）を検知", reason)
-    if m:
+    if m and not _api_blocked():
         now_ts = time.time()
         hits = [t for t in _profanity_hits[message.author.id] if now_ts - t <= 24 * 3600]
         hits.append(now_ts)
@@ -3879,7 +3922,7 @@ async def on_message(message: discord.Message):
                 if bot.user:
                     clean = clean.replace(f"<@{bot.user.id}>", "").replace(f"<@!{bot.user.id}>", "")
                 clean = clean.replace("tempus", "", 1).replace("マッキー", "", 1).replace("警告bot", "", 1).replace("みみ", "", 1).strip(" 、,")
-                async with message.channel.typing():
+                async with _safe_typing(message.channel):
                     reply = await smart_reply(message.author.id, clean or "こんにちは")
                 if reply:
                     if message.author.id == _ensis_target.get("user_id"):
@@ -3942,7 +3985,7 @@ async def on_message(message: discord.Message):
                 except Exception as e:
                     print(f"[AI] 画像の読み取りに失敗: {e}", flush=True)
                 break
-        async with message.channel.typing():
+        async with _safe_typing(message.channel):
             reply = await smart_reply(message.author.id, clean or ("" if image else "こんにちは"), image)
         if reply:
             await send_thoughtful_reply(message, reply, clean)
