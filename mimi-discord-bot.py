@@ -186,12 +186,17 @@ async def _safe_typing(channel):
     if _api_blocked():
         yield
         return
+    cm = channel.typing()
     try:
-        async with channel.typing():
-            yield
-    except discord.HTTPException as e:
-        if not _note_api_error(e):
-            raise
+        await cm.__aenter__()
+    except Exception as e:
+        _note_api_error(e)
+        yield
+        return
+    try:
+        yield
+    finally:
+        await cm.__aexit__(None, None, None)
 
 
 async def send_thoughtful_reply(message: discord.Message, reply: str, source_text: str = "") -> None:
